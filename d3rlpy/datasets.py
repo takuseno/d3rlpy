@@ -552,7 +552,13 @@ def get_minari(
                     )
             else:
                 raise ValueError("Unsupported observation format.")
-            observations.append(_observations)
+            # Minari stores N + 1 observations for N steps (the last one is
+            # the observation after the final step). Drop it so that each
+            # observation stays paired with its action across episodes.
+            if isinstance(_observations, tuple):
+                observations.append(tuple(obs[:-1] for obs in _observations))
+            else:
+                observations.append(_observations[:-1])
             actions.append(ep.actions)
             rewards.append(ep.rewards)
             terminals.append(ep.terminations)
