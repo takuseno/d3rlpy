@@ -130,9 +130,16 @@ class BEARImpl(SACImpl):
         self, batch: TorchMiniBatch, action: ActionOutput
     ) -> BEARActorLoss:
         loss = super().compute_actor_loss(batch, action)
-        mmd_loss = self._compute_mmd_loss(batch.observations)
+        mmd = self._compute_mmd(batch.observations)
+        alpha = get_parameter(self._modules.log_alpha).exp()
+        # The actor sees alpha as a constant and alpha sees the MMD as one, so
+        # the alpha update leaves no gradient on the actor (it used to cancel
+        # the actor's MMD gradient).
+        mmd_loss = (alpha.detach() * (mmd - self._alpha_threshold)).mean()
         if self._modules.alpha_optim:
-            self.update_alpha(mmd_loss)
+            self.update_alpha(
+                (alpha * (mmd.detach() - self._alpha_threshold)).mean()
+            )
         return BEARActorLoss(
             actor_loss=loss.actor_loss + mmd_loss,
             temp_loss=loss.temp_loss,
@@ -185,7 +192,7 @@ class BEARImpl(SACImpl):
         assert self._modules.alpha_optim
         self._modules.alpha_optim.zero_grad()
         loss = -mmd_loss
-        loss.backward(retain_graph=True)
+        loss.backward()
         self._modules.alpha_optim.step()
         # clip for stability
         get_parameter(self._modules.log_alpha).data.clamp_(-5.0, 10.0)

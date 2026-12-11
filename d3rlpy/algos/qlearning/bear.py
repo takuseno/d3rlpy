@@ -240,7 +240,7 @@ class BEAR(QLearningAlgoBase[BEARImpl, BEARConfig]):
         )
         alpha_optim = self._config.alpha_optim_factory.create(
             log_alpha.named_modules(),
-            lr=self._config.actor_learning_rate,
+            lr=self._config.alpha_learning_rate,
             compiled=self.compiled,
         )
 

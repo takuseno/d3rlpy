@@ -1,6 +1,7 @@
 import pytest
 import torch
 
+from d3rlpy.models.torch.encoders import EncoderWithAction
 from d3rlpy.models.torch.imitators import (
     VAEDecoder,
     VAEEncoder,
@@ -193,3 +194,26 @@ def test_compute_stochastic_imitation_loss(
     action = torch.rand(batch_size, action_size)
     loss = compute_stochastic_imitation_loss(policy, x, action)
     assert loss.loss.ndim == 0
+
+
+def test_vae_decoder_with_squash() -> None:
+    class IdentityEncoder(EncoderWithAction):
+        def forward(
+            self, x: torch.Tensor, action: torch.Tensor
+        ) -> torch.Tensor:
+            return x
+
+    decoder = VAEDecoder(IdentityEncoder(), hidden_size=1, action_size=1)
+    with torch.no_grad():
+        decoder._fc.weight.fill_(1.0)
+        decoder._fc.bias.zero_()
+    x = torch.tensor([[2.0]])
+    latent = torch.zeros(1, 2)
+
+    # with_squash=True bounds the action with tanh, False returns it raw
+    squashed = decoder(x, latent, with_squash=True)
+    raw = decoder(x, latent, with_squash=False)
+    assert torch.allclose(squashed, torch.tanh(torch.tensor([[2.0]])))
+    assert torch.allclose(raw, torch.tensor([[2.0]]))
+    # the default reconstructs bounded actions
+    assert torch.allclose(decoder(x, latent), squashed)
