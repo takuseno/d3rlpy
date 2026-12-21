@@ -87,9 +87,8 @@ class VAEDecoder(nn.Module):  # type: ignore
         self, x: TorchObservation, latent: torch.Tensor, with_squash: bool
     ) -> torch.Tensor:
         h = self._encoder(x, latent)
-        if with_squash:
-            return self._fc(h)
-        return torch.tanh(self._fc(h))
+        raw_action = self._fc(h)
+        return torch.tanh(raw_action) if with_squash else raw_action
 
     def __call__(
         self,
