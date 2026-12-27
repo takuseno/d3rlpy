@@ -110,3 +110,34 @@ def test_episode_writer(
         assert (
             tuple(episode.observation_signature.shape[0]) == observation_shape
         )
+
+
+@pytest.mark.parametrize("write_at_termination", [True, False])
+def test_clip_single_step_episodes(write_at_termination: bool) -> None:
+    episode = create_episode((1,), 1, 1)
+    buffer = InfiniteBuffer()
+    writer = ExperienceWriter(
+        buffer,
+        BasicWriterPreprocess(),
+        observation_signature=episode.observation_signature,
+        action_signature=episode.action_signature,
+        reward_signature=episode.reward_signature,
+        write_at_termination=write_at_termination,
+    )
+
+    # A truncated step has no successor to bootstrap from.
+    writer.write(np.array([1.0]), 0, 1.0)
+    writer.clip_episode(terminated=False)
+    assert buffer.transition_count == 0
+
+    writer.write(np.array([2.0]), 0, 2.0)
+    writer.clip_episode(terminated=True)
+    assert buffer.transition_count == 1
+    stored, index = buffer[0]
+    assert index == 0
+    assert stored.terminated
+    np.testing.assert_array_equal(stored.rewards, [[2.0]])
+
+    # Clipping again without a write must not add an empty episode.
+    writer.clip_episode(terminated=True)
+    assert buffer.transition_count == 1

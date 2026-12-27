@@ -377,7 +377,8 @@ class ExperienceWriter:
         Args:
             terminated: Flag to represent environment termination.
         """
-        if self._active_episode.transition_count == 0:
+        # A single recorded step has no transitions until it is clipped.
+        if self._active_episode.size() == 0:
             return
 
         if self._write_at_termination:
